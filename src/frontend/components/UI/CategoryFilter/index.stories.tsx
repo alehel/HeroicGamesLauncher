@@ -1,5 +1,6 @@
 import { ReactNode, useContext, useState } from 'react'
 import ContextProvider from 'frontend/state/ContextProvider'
+import LibraryContext from 'frontend/screens/Library/LibraryContext'
 import { expect, waitFor } from 'storybook/test'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
@@ -8,14 +9,18 @@ import CategoryFilter from '.'
 function WithCategories({
   categories,
   children,
-  selected = []
+  selected = [],
+  excluded = []
 }: {
   categories: string[]
   children: ReactNode
   selected?: string[]
+  excluded?: string[]
 }) {
   const appContext = useContext(ContextProvider)
+  const libraryContext = useContext(LibraryContext)
   const [currentCategories, setCurrentCategories] = useState(selected)
+  const [excludedCategories, setExcludedCategories] = useState(excluded)
 
   return (
     <ContextProvider.Provider
@@ -29,7 +34,11 @@ function WithCategories({
         }
       }}
     >
-      {children}
+      <LibraryContext.Provider
+        value={{ ...libraryContext, excludedCategories, setExcludedCategories }}
+      >
+        {children}
+      </LibraryContext.Provider>
     </ContextProvider.Provider>
   )
 }
@@ -98,5 +107,38 @@ export const WithoutCategories: Story = {
     await expect(
       canvas.queryByLabelText(/category selected/)
     ).not.toBeInTheDocument()
+  }
+}
+
+export const WithExcludedCategory: Story = {
+  render: () => (
+    <WithCategories
+      categories={['Favourites', 'Backlog', 'Finished', 'Co-op']}
+      excluded={['Finished']}
+    >
+      <CategoryFilter />
+    </WithCategories>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      canvas.getByLabelText('1 category selected')
+    ).toHaveTextContent('1')
+
+    await userEvent.click(canvas.getByRole('button', { name: /Categories/ }))
+
+    const include = canvas.getByRole('button', { name: 'include: Finished' })
+    await expect(include).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'exclude: Backlog' })
+    )
+    await expect(
+      canvas.getByLabelText('2 categories selected')
+    ).toHaveTextContent('2')
+
+    await userEvent.click(include)
+    await expect(
+      canvas.getByRole('button', { name: 'exclude: Finished' })
+    ).toHaveAttribute('aria-pressed', 'false')
   }
 }

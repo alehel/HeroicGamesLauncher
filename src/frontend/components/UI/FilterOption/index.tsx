@@ -82,6 +82,16 @@ export default function FilterOption({
         />
         <span className="FilterOption__name">{label}</span>
       </label>
+      {onOnly && onlyLabel && (
+        <button
+          type="button"
+          className="FilterOption__action FilterOption__only"
+          aria-label={`${onlyLabel}: ${label}`}
+          onClick={onOnly}
+        >
+          {onlyLabel}
+        </button>
+      )}
       {onToggleExclude && toggleExcludeLabel && (
         <button
           type="button"
@@ -91,16 +101,6 @@ export default function FilterOption({
           onClick={onToggleExclude}
         >
           {toggleExcludeLabel}
-        </button>
-      )}
-      {onOnly && onlyLabel && (
-        <button
-          type="button"
-          className="FilterOption__action FilterOption__only"
-          aria-label={`${onlyLabel}: ${label}`}
-          onClick={onOnly}
-        >
-          {onlyLabel}
         </button>
       )}
     </li>
