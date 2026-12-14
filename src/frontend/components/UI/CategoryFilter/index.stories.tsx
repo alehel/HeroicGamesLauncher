@@ -129,9 +129,12 @@ export const WithExcludedCategory: Story = {
     const include = canvas.getByRole('button', { name: 'include: Finished' })
     await expect(include).toHaveAttribute('aria-pressed', 'true')
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'exclude: Backlog' })
-    )
+    canvas.getByRole('checkbox', { name: 'Backlog' }).focus()
+    const excludeBacklog = canvas.getByRole('button', {
+      name: 'exclude: Backlog'
+    })
+    await waitFor(() => expect(excludeBacklog).toBeVisible())
+    await userEvent.click(excludeBacklog)
     await expect(
       canvas.getByLabelText('2 categories selected')
     ).toHaveTextContent('2')
