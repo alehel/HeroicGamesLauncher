@@ -93,3 +93,25 @@ export const HidesBadgeWithoutFilters: Story = {
     ).not.toBeInTheDocument()
   }
 }
+
+export const ShowsExcludedFilter: Story = {
+  render: () => (
+    <WithFilters
+      filters={{
+        showInstalledOnly: true,
+        excludedFilters: ['installed']
+      }}
+    >
+      <LibraryFilters />
+    </WithFilters>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByLabelText('1 filter applied')).toHaveTextContent(
+      '1'
+    )
+    await userEvent.click(canvas.getByRole('button', { name: /Filters/ }))
+    await expect(
+      canvas.getByRole('button', { name: /include: Show installed only/ })
+    ).toHaveAttribute('aria-pressed', 'true')
+  }
+}

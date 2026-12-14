@@ -44,7 +44,7 @@
   white-space: nowrap;
 }
 
-.FilterOption__only {
+.FilterOption__action {
   flex-shrink: 0;
   background: transparent;
   border: none;
@@ -62,13 +62,19 @@
   transition: opacity 150ms ease;
 }
 
-.FilterOption:hover .FilterOption__only,
-.FilterOption:focus-within .FilterOption__only {
+.FilterOption:hover .FilterOption__action,
+.FilterOption:focus-within .FilterOption__action,
+.FilterOption--excluded .FilterOption__exclude {
   opacity: 1;
   pointer-events: auto;
 }
 
-.FilterOption__only:focus-visible {
+.FilterOption__action:focus-visible {
   outline: 2px solid color-mix(in oklab, var(--accent) 45%, transparent);
   outline-offset: 2px;
+}
+
+.FilterOption--excluded .FilterOption__name {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
 }

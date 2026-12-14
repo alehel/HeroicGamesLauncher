@@ -32,6 +32,18 @@ export const WithoutOnly: Story = {
   args: { onOnly: undefined, onlyLabel: undefined, label: 'Installed only' }
 }
 
+export const Excluded: Story = {
+  args: {
+    label: 'Installed only',
+    onOnly: undefined,
+    onlyLabel: undefined,
+    excluded: true,
+    onToggleExclude: () => undefined,
+    excludeLabel: 'exclude',
+    includeLabel: 'include'
+  }
+}
+
 function InteractiveList() {
   const [checked, setChecked] = useState<Record<string, boolean>>({
     GOG: true,

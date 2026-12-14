@@ -36,7 +36,16 @@ import { isGameHidden } from 'frontend/helpers/hiddenGames'
 import RecentlyPlayed from './components/RecentlyPlayed'
 import LibraryContext from './LibraryContext'
 import { matchesItchioFilters } from './itchioFilters'
-import { Category, PlatformsFilters, StoresFilters } from 'frontend/types'
+import {
+  applyExcludableFilter,
+  parseExcludedFilters
+} from './excludableFilters'
+import {
+  Category,
+  ExcludableFilter,
+  PlatformsFilters,
+  StoresFilters
+} from 'frontend/types'
 import { hasHelp } from 'frontend/hooks/hasHelp'
 import EmptyLibraryMessage from './components/EmptyLibrary'
 import CategoriesManager from './components/CategoriesManager'
@@ -247,6 +256,45 @@ export default React.memo(function Library(): JSX.Element {
   const handleShowItchioSoftwareOnly = (value: boolean) => {
     storage.setItem('show_itchio_software_only', JSON.stringify(value))
     setShowItchioSoftwareOnly(value)
+  }
+
+  // Filters the user has reversed: instead of showing only the games that
+  // match, they hide them (e.g. "not installed", "not favourites").
+  const [excludedFilters, setExcludedFilters] = useState<ExcludableFilter[]>(
+    () => parseExcludedFilters(storage.getItem('excluded_filters'))
+  )
+  const storeExcludedFilters = (filters: ExcludableFilter[]) => {
+    storage.setItem('excluded_filters', JSON.stringify(filters))
+    setExcludedFilters(filters)
+  }
+  const handleSetFilterExcluded = (
+    filter: ExcludableFilter,
+    excluded: boolean
+  ) => {
+    const others = excludedFilters.filter((f) => f !== filter)
+    storeExcludedFilters(excluded ? [...others, filter] : others)
+  }
+  const isExcluded = (filter: ExcludableFilter) =>
+    excludedFilters.includes(filter)
+
+  // Categories whose games are hidden from the library
+  const [excludedCategories, setExcludedCategories_] = useState<string[]>(
+    () => {
+      try {
+        const parsed: unknown = JSON.parse(
+          storage.getItem('excluded_categories') || '[]'
+        )
+        return Array.isArray(parsed)
+          ? parsed.filter((c): c is string => typeof c === 'string')
+          : []
+      } catch {
+        return []
+      }
+    }
+  )
+  const setExcludedCategories = (categories: string[]) => {
+    storage.setItem('excluded_categories', JSON.stringify(categories))
+    setExcludedCategories_(categories)
   }
 
   const [showCategories, setShowCategories] = useState(false)
@@ -531,12 +579,20 @@ export default React.memo(function Library(): JSX.Element {
   const gamesForAlphabetFilter = useMemo(() => {
     let library: Array<GameInfo> = makeLibrary()
 
-    if (showFavouritesLibrary) {
-      library = library.filter((game) =>
-        favouritesIds.includes(`${game.app_name}_${game.runner}`)
-      )
+    const isFavourite = (game: GameInfo) =>
+      favouritesIds.includes(`${game.app_name}_${game.runner}`)
+
+    if (showFavouritesLibrary && !isExcluded('favourites')) {
+      library = library.filter(isFavourite)
     } else {
       library = library.filter((game) => !game.install.is_dlc)
+
+      library = applyExcludableFilter(
+        library,
+        !!showFavouritesLibrary,
+        true,
+        isFavourite
+      )
 
       if (currentCustomCategories && currentCustomCategories.length > 0) {
         const gamesInSelectedCategories = new Set<string>()
@@ -571,27 +627,66 @@ export default React.memo(function Library(): JSX.Element {
         )
       }
 
-      if (showSupportOfflineOnly) {
-        library = library.filter((game) => game.canRunOffline)
+      if (excludedCategories.length > 0) {
+        const categorizedGames = new Set(
+          Object.values(customCategories.list).flat()
+        )
+        const gamesInExcludedCategories = new Set<string>()
+        excludedCategories.forEach((category) => {
+          if (category !== 'preset_uncategorized') {
+            customCategories.list[category]?.forEach((game) =>
+              gamesInExcludedCategories.add(game)
+            )
+          }
+        })
+        const excludeUncategorized = excludedCategories.includes(
+          'preset_uncategorized'
+        )
+
+        library = library.filter((game) => {
+          const gameId = `${game.app_name}_${game.runner}`
+          if (gamesInExcludedCategories.has(gameId)) return false
+          return !(excludeUncategorized && !categorizedGames.has(gameId))
+        })
       }
 
-      if (showThirdPartyManagedOnly) {
-        library = library.filter((game) => !!game.thirdPartyManagedApp)
-      }
+      library = applyExcludableFilter(
+        library,
+        !!showSupportOfflineOnly,
+        isExcluded('offline'),
+        (game) => !!game.canRunOffline
+      )
 
-      if (showUpdatesOnly) {
-        library = library.filter((game) => gameUpdates.includes(game.app_name))
-      }
+      library = applyExcludableFilter(
+        library,
+        !!showThirdPartyManagedOnly,
+        isExcluded('thirdParty'),
+        (game) => !!game.thirdPartyManagedApp
+      )
 
-      if (showSteamOwnedOnly) {
-        // Only hides Steam family-shared games; games from other stores (and
-        // owned Steam games) are left untouched.
-        library = library.filter((game) => !game.isFamilyShare)
-      }
+      library = applyExcludableFilter(
+        library,
+        !!showUpdatesOnly,
+        isExcluded('updates'),
+        (game) => gameUpdates.includes(game.app_name)
+      )
 
-      if (showFreeOnly && itchio.username) {
-        library = library.filter((game) => game.itchio_status === 'free')
-      }
+      // Only hides Steam family-shared games; games from other stores (and
+      // owned Steam games) are left untouched. Reversed, it shows only the
+      // family-shared games.
+      library = applyExcludableFilter(
+        library,
+        !!showSteamOwnedOnly,
+        isExcluded('steamOwned'),
+        (game) => !game.isFamilyShare
+      )
+
+      library = applyExcludableFilter(
+        library,
+        !!showFreeOnly && !!itchio.username,
+        isExcluded('free'),
+        (game) => game.itchio_status === 'free'
+      )
 
       if (itchio.username) {
         library = library.filter((game) =>
@@ -607,9 +702,12 @@ export default React.memo(function Library(): JSX.Element {
         )
       }
 
-      if (showInstalledOnly) {
-        library = library.filter((game) => game.is_installed)
-      }
+      library = applyExcludableFilter(
+        library,
+        !!showInstalledOnly,
+        isExcluded('installed'),
+        (game) => game.is_installed
+      )
 
       if (!showNonAvailable) {
         const nonAvailbleGames = storage.getItem('nonAvailableGames') || '[]'
@@ -692,7 +790,9 @@ export default React.memo(function Library(): JSX.Element {
     showFreeOnly,
     showBundlesOnly,
     showItchioSoftwareOnly,
-    gameUpdates
+    gameUpdates,
+    excludedFilters,
+    excludedCategories
   ])
 
   // select library
@@ -787,6 +887,11 @@ export default React.memo(function Library(): JSX.Element {
         setShowUpdatesOnly: handleShowUpdatesOnly,
         showSteamOwnedOnly,
         setShowSteamOwnedOnly: handleShowSteamOwnedOnly,
+        excludedFilters,
+        setFilterExcluded: handleSetFilterExcluded,
+        resetExcludedFilters: () => storeExcludedFilters([]),
+        excludedCategories,
+        setExcludedCategories,
         showFreeOnly,
         setShowFreeOnly: handleShowFreeOnly,
         showBundlesOnly,

@@ -1,7 +1,7 @@
 import { useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import LibraryContext from 'frontend/screens/Library/LibraryContext'
-import { PlatformsFilters } from 'frontend/types'
+import { ExcludableFilter, PlatformsFilters } from 'frontend/types'
 import ContextProvider from 'frontend/state/ContextProvider'
 import Dropdown from '../Dropdown'
 import FilterOption, { FilterOptionList } from '../FilterOption'
@@ -54,7 +54,10 @@ export default function LibraryFilters() {
     showUpdatesOnly,
     setShowUpdatesOnly,
     showSteamOwnedOnly,
-    setShowSteamOwnedOnly
+    setShowSteamOwnedOnly,
+    excludedFilters,
+    setFilterExcluded,
+    resetExcludedFilters
   } = useContext(LibraryContext)
 
   const toggleStore = (store: StoreKey) => {
@@ -88,6 +91,8 @@ export default function LibraryFilters() {
     text.charAt(0).toLocaleUpperCase() + text.slice(1)
 
   const onlyLabel = t('header.only', 'only')
+  const excludeLabel = t('header.exclude', 'exclude')
+  const includeLabel = t('header.include', 'include')
 
   type StoreDef = {
     key: StoreKey
@@ -157,9 +162,21 @@ export default function LibraryFilters() {
     }
   ]
 
-  const displayOptions = [
+  type DisplayOption = {
+    key: string
+    label: string
+    checked: boolean
+    set: (value: boolean) => void
+    defaultChecked: boolean
+    show: boolean
+    // Set for options that can be reversed to hide the games they match
+    excludable?: ExcludableFilter
+  }
+
+  const displayOptions: DisplayOption[] = [
     {
       key: 'favourites',
+      excludable: 'favourites',
       label: t('header.show_favourites_only', 'Favorites only'),
       checked: showFavourites,
       set: setShowFavourites,
@@ -168,6 +185,7 @@ export default function LibraryFilters() {
     },
     {
       key: 'installed',
+      excludable: 'installed',
       label: t('header.show_installed_only', 'Installed only'),
       checked: showInstalledOnly,
       set: setShowInstalledOnly,
@@ -176,6 +194,7 @@ export default function LibraryFilters() {
     },
     {
       key: 'updates',
+      excludable: 'updates',
       label: t('header.show_updates_only', 'With updates'),
       checked: showUpdatesOnly,
       set: setShowUpdatesOnly,
@@ -195,6 +214,7 @@ export default function LibraryFilters() {
     },
     {
       key: 'free',
+      excludable: 'free',
       label: t('header.show_free_only', 'Free'),
       checked: showFreeOnly,
       set: setShowFreeOnly,
@@ -217,6 +237,7 @@ export default function LibraryFilters() {
     },
     {
       key: 'steamOwned',
+      excludable: 'steamOwned',
       label: t('header.show_steam_owned_only', 'Steam owned only'),
       checked: showSteamOwnedOnly,
       set: setShowSteamOwnedOnly,
@@ -225,6 +246,7 @@ export default function LibraryFilters() {
     },
     {
       key: 'offline',
+      excludable: 'offline',
       label: t('header.show_support_offline_only', 'Offline-supported'),
       checked: showSupportOfflineOnly,
       set: setShowSupportOfflineOnly,
@@ -233,6 +255,7 @@ export default function LibraryFilters() {
     },
     {
       key: 'thirdParty',
+      excludable: 'thirdParty',
       label: t('header.show_third_party_managed_only', 'Third-party only'),
       checked: showThirdPartyManagedOnly,
       set: setShowThirdPartyManagedOnly,
@@ -261,6 +284,27 @@ export default function LibraryFilters() {
     setStoresFilters({ ...defaultStoresFilters })
     setPlatformsFilters({ win: true, linux: true, mac: true, browser: true })
     displayOptions.forEach((option) => option.set(option.defaultChecked))
+    resetExcludedFilters()
+  }
+
+  const isOptionExcluded = (option: DisplayOption) =>
+    !!option.excludable && excludedFilters.includes(option.excludable)
+
+  const toggleOption = (option: DisplayOption) => {
+    if (option.checked && option.excludable && isOptionExcluded(option)) {
+      setFilterExcluded(option.excludable, false)
+    }
+    option.set(!option.checked)
+  }
+
+  const toggleOptionExclude = (option: DisplayOption) => {
+    if (!option.excludable) return
+    if (!option.checked) {
+      option.set(true)
+      setFilterExcluded(option.excludable, true)
+      return
+    }
+    setFilterExcluded(option.excludable, !isOptionExcluded(option))
   }
 
   const activeFilterCount =
@@ -336,7 +380,15 @@ export default function LibraryFilters() {
                 key={option.key}
                 label={option.label}
                 checked={option.checked}
-                onChange={() => option.set(!option.checked)}
+                onChange={() => toggleOption(option)}
+                excluded={isOptionExcluded(option)}
+                onToggleExclude={
+                  option.excludable
+                    ? () => toggleOptionExclude(option)
+                    : undefined
+                }
+                excludeLabel={excludeLabel}
+                includeLabel={includeLabel}
               />
             ))}
         </FilterOptionList>

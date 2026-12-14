@@ -276,6 +276,17 @@ export interface PlatformsFilters {
   browser: boolean
 }
 
+// Display filters that can be reversed to hide the games they match instead
+// of showing only those games.
+export type ExcludableFilter =
+  | 'favourites'
+  | 'installed'
+  | 'updates'
+  | 'steamOwned'
+  | 'offline'
+  | 'thirdParty'
+  | 'free'
+
 export interface LibraryContextType {
   storesFilters: StoresFilters
   platformsFilters: PlatformsFilters
@@ -312,6 +323,11 @@ export interface LibraryContextType {
   handleAddGameButtonClick: () => void
   showSteamOwnedOnly: boolean
   setShowSteamOwnedOnly: (value: boolean) => void
+  excludedFilters: ExcludableFilter[]
+  setFilterExcluded: (filter: ExcludableFilter, excluded: boolean) => void
+  resetExcludedFilters: () => void
+  excludedCategories: string[]
+  setExcludedCategories: (categories: string[]) => void
   setShowCategories: (value: boolean) => void
   showAlphabetFilter: boolean
   onToggleAlphabetFilter: () => void

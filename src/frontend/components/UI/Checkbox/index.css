@@ -34,12 +34,22 @@
   color: oklch(from var(--accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
 }
 
+.Checkbox__box--excluded {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: oklch(from var(--danger) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+}
+
 .Checkbox.MuiCheckbox-root:hover .Checkbox__box {
   border-color: var(--text-default);
 }
 
 .Checkbox.MuiCheckbox-root:hover .Checkbox__box--checked {
   border-color: var(--accent);
+}
+
+.Checkbox.MuiCheckbox-root:hover .Checkbox__box--excluded {
+  border-color: var(--danger);
 }
 
 .Checkbox.MuiCheckbox-root.Mui-focusVisible .Checkbox__box {

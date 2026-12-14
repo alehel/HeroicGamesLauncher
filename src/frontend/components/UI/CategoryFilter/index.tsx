@@ -14,11 +14,17 @@ export default function CategoryFilter() {
     currentCustomCategories,
     setCurrentCustomCategories
   } = useContext(ContextProvider)
-  const { setShowCategories } = useContext(LibraryContext)
+  const { setShowCategories, excludedCategories, setExcludedCategories } =
+    useContext(LibraryContext)
   const { t } = useTranslation()
 
+  const withoutExcluded = (category: string) =>
+    excludedCategories.filter((cat) => cat !== category)
+
   const toggleCategory = (category: string) => {
-    if (currentCustomCategories.includes(category)) {
+    if (excludedCategories.includes(category)) {
+      setExcludedCategories(withoutExcluded(category))
+    } else if (currentCustomCategories.includes(category)) {
       setCurrentCustomCategories(
         currentCustomCategories.filter((cat) => cat !== category)
       )
@@ -27,9 +33,37 @@ export default function CategoryFilter() {
     }
   }
 
+  // Excluded categories hide their games; a category is either included
+  // (shown in currentCustomCategories) or excluded, never both.
+  const toggleExcludeCategory = (category: string) => {
+    if (excludedCategories.includes(category)) {
+      setExcludedCategories(withoutExcluded(category))
+      setCurrentCustomCategories([...currentCustomCategories, category])
+    } else {
+      setExcludedCategories([...excludedCategories, category])
+      setCurrentCustomCategories(
+        currentCustomCategories.filter((cat) => cat !== category)
+      )
+    }
+  }
+
+  const onlyCategory = (category: string) => {
+    setExcludedCategories([])
+    setCurrentCustomCategories([category])
+  }
+
   const categoriesList = customCategories.listCategories()
 
+  // Ignore excluded categories that were removed since they were excluded
+  const activeExcludedCategories = excludedCategories.filter(
+    (category) =>
+      category === 'preset_uncategorized' || categoriesList.includes(category)
+  )
+  const selectedCount =
+    currentCustomCategories.length + activeExcludedCategories.length
+
   const selectAll = () => {
+    setExcludedCategories([])
     setCurrentCustomCategories(['preset_uncategorized'].concat(categoriesList))
   }
 
@@ -40,10 +74,17 @@ export default function CategoryFilter() {
       <FilterOption
         key={category}
         label={label}
-        checked={currentCustomCategories.includes(category)}
+        checked={
+          currentCustomCategories.includes(category) ||
+          excludedCategories.includes(category)
+        }
         onChange={() => toggleCategory(category)}
-        onOnly={() => setCurrentCustomCategories([category])}
+        onOnly={() => onlyCategory(category)}
         onlyLabel={t('header.only', 'only')}
+        excluded={excludedCategories.includes(category)}
+        onToggleExclude={() => toggleExcludeCategory(category)}
+        excludeLabel={t('header.exclude', 'exclude')}
+        includeLabel={t('header.include', 'include')}
       />
     )
   }
@@ -60,9 +101,9 @@ export default function CategoryFilter() {
             {t('header.categories', 'Categories')}
           </span>
           <CountBadge
-            count={currentCustomCategories.length}
+            count={selectedCount}
             label={t('header.categories_selected', {
-              count: currentCustomCategories.length,
+              count: selectedCount,
               defaultValue_one: '{{count}} category selected',
               defaultValue_other: '{{count}} categories selected'
             })}
